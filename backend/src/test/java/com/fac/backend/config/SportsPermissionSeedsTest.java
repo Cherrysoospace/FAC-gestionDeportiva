@@ -67,6 +67,35 @@ class SportsPermissionSeedsTest {
                 .noneMatch(seed -> seed.url().startsWith("/gestion-deportiva/me/")));
         assertTrue(SportsPermissionSeeds.CATALOG.containsAll(SportsPermissionSeeds.ALL));
         assertTrue(SportsPermissionSeeds.CATALOG.containsAll(SportsPermissionSeeds.FAN_SELF_SERVICE));
+        assertTrue(SportsPermissionSeeds.CATALOG.containsAll(SportsPermissionSeeds.PLAYER_SELF_SERVICE));
+        assertTrue(containsKey(SportsPermissionSeeds.CATALOG, "GET /gestion-deportiva/me/player"));
+        assertTrue(containsKey(SportsPermissionSeeds.CATALOG, "PATCH /gestion-deportiva/me/player"));
+    }
+
+    @Test
+    void playerPermissionsAreCatalogReadsPlusOwnPlayerProfile() {
+        List<PermissionSeed> player = SportsPermissionSeeds.PLAYER_PERMISSIONS;
+
+        assertTrue(player.containsAll(SportsPermissionSeeds.CATALOG_READ_ONLY));
+        assertTrue(player.containsAll(SportsPermissionSeeds.PLAYER_SELF_SERVICE));
+        assertEquals(SportsPermissionSeeds.CATALOG_READ_ONLY.size()
+                + SportsPermissionSeeds.PLAYER_SELF_SERVICE.size(), player.size());
+        assertTrue(containsKey(player, "GET /gestion-deportiva/me/player"));
+        assertTrue(containsKey(player, "POST /gestion-deportiva/me/player"));
+        assertTrue(containsKey(player, "PATCH /gestion-deportiva/me/player"));
+        assertTrue(containsKey(player, "GET /gestion-deportiva/tournaments"));
+
+        assertFalse(containsKey(player, "GET /gestion-deportiva/payment-methods"));
+        assertTrue(player.stream().noneMatch(seed -> seed.url().startsWith("/gestion-deportiva/me/fan")
+                || seed.url().startsWith("/gestion-deportiva/me/tickets")
+                || seed.url().startsWith("/gestion-deportiva/me/bets")));
+    }
+
+    @Test
+    void fanReadsAreCatalogPlusPaymentMethodsAndAvailability() {
+        assertTrue(SportsPermissionSeeds.FAN_READ_ONLY.containsAll(SportsPermissionSeeds.CATALOG_READ_ONLY));
+        assertTrue(containsKey(SportsPermissionSeeds.FAN_READ_ONLY, "GET /gestion-deportiva/payment-methods"));
+        assertFalse(containsKey(SportsPermissionSeeds.CATALOG_READ_ONLY, "GET /gestion-deportiva/payment-methods"));
     }
 
     @Test
@@ -91,6 +120,9 @@ class SportsPermissionSeedsTest {
         assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "GET /gestion-deportiva/tickets/availability"));
         assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "GET /gestion-deportiva/bets/available-matches"));
         assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "POST /gestion-deportiva/me/fan"));
+        assertFalse(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "GET /gestion-deportiva/me/player"));
+        assertFalse(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "POST /gestion-deportiva/me/player"));
+        assertFalse(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "PATCH /gestion-deportiva/me/player"));
         assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "POST /gestion-deportiva/me/favorite-teams"));
         assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "POST /gestion-deportiva/me/payment-methods"));
         assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "POST /gestion-deportiva/me/tickets"));

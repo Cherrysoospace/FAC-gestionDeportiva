@@ -28,14 +28,11 @@ class OAuthAccountProvisionerTest {
     @Mock
     private UserRepository userRepository;
 
-    @Mock
-    private UserRoleService userRoleService;
-
     @InjectMocks
     private OAuthAccountProvisioner provisioner;
 
     @Test
-    void createsNewOauthUserWithAficionadoRole() {
+    void createsNewOauthUserWithoutRoles() {
         when(userRepository.findByAuthProviderAndExternalId(
                 "google.com",
                 "uid-1"
@@ -65,7 +62,6 @@ class OAuthAccountProvisionerTest {
         assertEquals("uid-1", result.getExternalId());
         assertTrue(result.isEnabled());
 
-        verify(userRoleService).assignDefaultRole(result);
     }
 
     @Test
@@ -109,7 +105,6 @@ class OAuthAccountProvisionerTest {
 
         assertEquals(existing, result);
         verify(userRepository, never()).save(any(User.class));
-        verify(userRoleService, never()).assignDefaultRole(any(User.class));
     }
 
     @Test

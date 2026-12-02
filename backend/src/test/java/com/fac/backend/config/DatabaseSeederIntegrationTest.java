@@ -68,6 +68,7 @@ class DatabaseSeederIntegrationTest {
         Set<String> admin = permissionKeysOf("ADMIN");
         Set<String> sportsAdmin = permissionKeysOf("ADMINISTRADOR DEPORTIVO");
         Set<String> fan = permissionKeysOf("AFICIONADO");
+        Set<String> player = permissionKeysOf("JUGADOR");
 
         assertEquals(SportsPermissionSeeds.ALL.size(), sportsAdmin.size());
         assertTrue(admin.containsAll(sportsAdmin));
@@ -78,6 +79,14 @@ class DatabaseSeederIntegrationTest {
         assertTrue(sportsAdmin.contains("POST /gestion-deportiva/fans"));
         assertTrue(sportsAdmin.stream().noneMatch(key -> key.contains(" /gestion-deportiva/me/")));
         assertTrue(admin.contains("POST /gestion-deportiva/me/fan"));
+        assertTrue(admin.contains("POST /gestion-deportiva/me/player"));
+
+        assertEquals(SportsPermissionSeeds.PLAYER_PERMISSIONS.size(), player.size());
+        assertTrue(player.contains("GET /gestion-deportiva/me/player"));
+        assertTrue(player.contains("POST /gestion-deportiva/me/player"));
+        assertTrue(player.contains("PATCH /gestion-deportiva/me/player"));
+        assertTrue(player.contains("GET /gestion-deportiva/tournaments"));
+        assertFalse(player.contains("POST /gestion-deportiva/me/fan"));
 
         assertEquals(SportsPermissionSeeds.FAN_PERMISSIONS.size(), fan.size());
         assertTrue(fan.contains("GET /gestion-deportiva/tournaments"));
@@ -86,6 +95,8 @@ class DatabaseSeederIntegrationTest {
         assertTrue(fan.contains("GET /gestion-deportiva/tickets/availability"));
         assertTrue(fan.contains("GET /gestion-deportiva/bets/available-matches"));
         assertTrue(fan.contains("POST /gestion-deportiva/me/fan"));
+        assertFalse(fan.contains("POST /gestion-deportiva/me/player"));
+        assertFalse(fan.contains("GET /gestion-deportiva/me/player"));
         assertTrue(fan.contains("POST /gestion-deportiva/me/favorite-teams"));
         assertTrue(fan.contains("POST /gestion-deportiva/me/payment-methods"));
         assertTrue(fan.contains("POST /gestion-deportiva/me/tickets"));
@@ -130,6 +141,8 @@ class DatabaseSeederIntegrationTest {
         seedDatabase.run();
 
         assertFalse(permissionKeysOf("ADMINISTRADOR DEPORTIVO").contains("GET /gestion-deportiva/me/fan"));
+        assertFalse(permissionKeysOf("ADMINISTRADOR DEPORTIVO").contains("GET /gestion-deportiva/me/player"));
+        assertFalse(permissionKeysOf("ADMINISTRADOR DEPORTIVO").contains("POST /gestion-deportiva/me/player"));
         assertEquals(SportsPermissionSeeds.ALL.size(), permissionKeysOf("ADMINISTRADOR DEPORTIVO").size());
     }
 

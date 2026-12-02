@@ -3,6 +3,7 @@ package com.fac.backend.service;
 import com.fac.backend.config.CacheConfig;
 import com.fac.backend.dto.userrole.AssignRoleRequestDTO;
 import com.fac.backend.dto.userrole.RoleUserResponseDTO;
+import com.fac.backend.dto.userrole.SelfAssignableRole;
 import com.fac.backend.dto.userrole.UserRoleResponseDTO;
 import com.fac.backend.entity.Role;
 import com.fac.backend.entity.User;
@@ -24,9 +25,6 @@ import java.util.List;
 @RequiredArgsConstructor
 @Transactional
 public class UserRoleService {
-
-    /** Rol que recibe toda cuenta nueva creada por registro u OAuth. */
-    static final String DEFAULT_ROLE = "AFICIONADO";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -85,19 +83,26 @@ public class UserRoleService {
         userRoleRepository.delete(findAssignment(userId, roleId));
     }
 
-    /** Cuentas OAuth: el rol por defecto es obligatorio para poder usar la plataforma. */
-    public void assignDefaultRole(User user) {
-        Role role = roleRepository.findByNameIgnoreCase(DEFAULT_ROLE)
-                .orElseThrow(() -> new IllegalStateException(
-                        "El rol " + DEFAULT_ROLE + " no está configurado"
-                ));
-        link(user, role);
-    }
+    /** Autoasignación: solo roles de la lista blanca, para el usuario autenticado. */
+    @CacheEvict(
+            cacheNames = CacheConfig.EFFECTIVE_PERMISSIONS_CACHE,
+            allEntries = true
+    )
+    public List<UserRoleResponseDTO> assignSelfAssignableRole(Long userId, SelfAssignableRole selfRole) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApplicationException(ErrorCase.NOT_FOUND, "Usuario no encontrado"));
+        Role role = roleRepository.findByNameIgnoreCase(selfRole.getRoleName())
+                .orElseThrow(() -> new ApplicationException(
+                        ErrorCase.NOT_FOUND,
+                        "El rol " + selfRole.getRoleName() + " no está configurado en la plataforma"));
 
-    /** Registro público: si el rol aún no existe, la cuenta se crea sin roles. */
-    public void assignDefaultRoleIfPresent(User user) {
-        roleRepository.findByNameIgnoreCase(DEFAULT_ROLE)
-                .ifPresent(role -> link(user, role));
+        if (userRoleRepository.existsByUserIdAndRoleId(userId, role.getId())) {
+            throw new ApplicationException(
+                    ErrorCase.ALREADY_EXISTS, "Ya tienes el rol " + selfRole.getRoleName());
+        }
+
+        link(user, role);
+        return findByUserId(userId);
     }
 
     private void link(User user, Role role) {

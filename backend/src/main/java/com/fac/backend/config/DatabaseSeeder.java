@@ -177,7 +177,11 @@ public class DatabaseSeeder {
             );
             Role fanRole = findOrCreateRole(
                     "AFICIONADO",
-                    "Usuario aficionado con permisos básicos (rol por defecto)"
+                    "Usuario aficionado: consulta el catálogo deportivo y gestiona su perfil de hincha"
+            );
+            Role playerRole = findOrCreateRole(
+                    "JUGADOR",
+                    "Usuario jugador: consulta el catálogo deportivo y gestiona su perfil de jugador"
             );
             Role sportsAdminRole = findOrCreateRole(
                     "ADMINISTRADOR DEPORTIVO",
@@ -230,7 +234,11 @@ public class DatabaseSeeder {
             assignPermissionsInBatch(sportsAdminRole, SportsPermissionSeeds.ALL, permissionsByKey);
             // BD sembradas antes de separar /me/...: el admin deportivo no es aficionado
             revokePermissions(sportsAdminRole, SportsPermissionSeeds.FAN_SELF_SERVICE);
+            revokePermissions(sportsAdminRole, SportsPermissionSeeds.PLAYER_SELF_SERVICE);
             assignPermissionsInBatch(fanRole, SportsPermissionSeeds.FAN_PERMISSIONS, permissionsByKey);
+            // BD locales que ya recibieron /me/player en el aficionado: ahora es solo del jugador
+            revokePermissions(fanRole, SportsPermissionSeeds.PLAYER_SELF_SERVICE);
+            assignPermissionsInBatch(playerRole, SportsPermissionSeeds.PLAYER_PERMISSIONS, permissionsByKey);
             assignPermissionsInBatch(simulatorRole, SportsPermissionSeeds.POSITION_SIMULATOR, permissionsByKey);
 
             // Migración de datos aparte: completa módulo y recurso de permisos viejos

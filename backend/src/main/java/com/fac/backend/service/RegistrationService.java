@@ -23,7 +23,6 @@ public class RegistrationService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final UserRoleService userRoleService;
     private final UserMapper userMapper;
 
     @Transactional
@@ -43,9 +42,7 @@ public class RegistrationService {
         user.setAuthProvider(User.LOCAL_AUTH_PROVIDER);
         user.setEnabled(true);
 
-        User savedUser = userRepository.save(user);
-        userRoleService.assignDefaultRoleIfPresent(savedUser);
-
-        return userMapper.toResponseDTO(savedUser);
+        // Sin rol deportivo: el usuario elige después si es aficionado o jugador
+        return userMapper.toResponseDTO(userRepository.save(user));
     }
 }

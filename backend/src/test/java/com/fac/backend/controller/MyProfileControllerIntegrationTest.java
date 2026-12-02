@@ -2,6 +2,7 @@ package com.fac.backend.controller;
 
 import com.fac.backend.entity.User;
 import com.fac.backend.repository.UserRepository;
+import com.fac.backend.repository.UserRoleRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,9 @@ class MyProfileControllerIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private UserRoleRepository userRoleRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -105,6 +109,46 @@ class MyProfileControllerIntegrationTest {
         mockMvc.perform(get(ownerProfile).header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.phone").value("3109876543"));
+    }
+
+    @Test
+    void userWithoutRolesSelfAssignsPlayerRoleButNotAdmin() throws Exception {
+        User user = createLocalUser("perfil.roles@uc.edu.co");
+        String token = login("perfil.roles@uc.edu.co", "Clave123!");
+
+        mockMvc.perform(get("/api/profile/me/roles").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(post("/api/profile/me/roles")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/profile/me/roles")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                userRoleRepository.findAllByUserId(user.getId()).isEmpty());
+
+        mockMvc.perform(post("/api/profile/me/roles")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"JUGADOR\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].role.name").value("JUGADOR"));
+
+        mockMvc.perform(post("/api/profile/me/roles")
+                        .header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"JUGADOR\"}"))
+                .andExpect(status().isConflict());
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                1, userRoleRepository.findAllByUserId(user.getId()).size());
     }
 
     @Test

@@ -17,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>Mismo proveedor e id externo: es el mismo usuario (no se duplica).</li>
  *   <li>Correo ya registrado con otro método: se rechaza.</li>
- *   <li>Primera vez: se crea sin contraseña, con la foto del proveedor y el
- *       rol por defecto.</li>
+ *   <li>Primera vez: se crea sin contraseña, con la foto del proveedor y sin
+ *       roles (los elige después con POST /api/profile/me/roles).</li>
  * </ul>
  */
 @Service
@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class OAuthAccountProvisioner {
 
     private final UserRepository userRepository;
-    private final UserRoleService userRoleService;
 
     @Transactional
     public User resolve(ExternalIdentity identity) {
@@ -55,10 +54,8 @@ public class OAuthAccountProvisioner {
         user.setEnabled(true);
         attachProviderPhoto(user, identity.picture());
 
-        User savedUser = userRepository.save(user);
-        userRoleService.assignDefaultRole(savedUser);
-
-        return savedUser;
+        // Sin rol: el usuario elige después si es aficionado o jugador
+        return userRepository.save(user);
     }
 
     // El perfil se guarda en cascada con el usuario (User.profile, CascadeType.ALL)

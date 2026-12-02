@@ -1,9 +1,6 @@
 package com.fac.backend.service;
 
-import com.fac.backend.entity.Role;
 import com.fac.backend.entity.User;
-import com.fac.backend.entity.UserRole;
-import com.fac.backend.repository.RoleRepository;
 import com.fac.backend.repository.UserRepository;
 import com.fac.backend.repository.UserRoleRepository;
 import com.fac.backend.security.ExternalIdentity;
@@ -11,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,11 +27,8 @@ class OAuthAccountProvisionerIntegrationTest {
     @Autowired
     private UserRoleRepository userRoleRepository;
 
-    @Autowired
-    private RoleRepository roleRepository;
-
     @Test
-    void persistsNewOauthUserWithAficionadoRole() {
+    void persistsNewOauthUserWithoutRoles() {
         String suffix = UUID.randomUUID().toString();
         String provider = "integration-provider";
         String uid = "uid-" + suffix;
@@ -62,19 +55,6 @@ class OAuthAccountProvisionerIntegrationTest {
                 saved.getName()
         );
 
-        Role aficionado = roleRepository
-                .findByNameIgnoreCase("AFICIONADO")
-                .orElseThrow();
-
-        List<UserRole> roles = userRoleRepository.findAll().stream()
-                .filter(userRole -> userRole.getUser().getId()
-                        .equals(saved.getId()))
-                .toList();
-
-        assertEquals(1, roles.size());
-        assertEquals(
-                aficionado.getId(),
-                roles.get(0).getRole().getId()
-        );
+        assertTrue(userRoleRepository.findAllByUserId(saved.getId()).isEmpty());
     }
 }

@@ -21,8 +21,8 @@ final class SportsPermissionSeeds {
     private static final String PREFIX = "/gestion-deportiva";
     private static final String ID = "/{id}";
 
-    /** Recursos que un aficionado puede consultar (solo GET). */
-    private static final Set<String> FAN_READABLE_RESOURCES = Set.of(
+    /** Recursos del catálogo deportivo que aficionado y jugador pueden consultar (solo GET). */
+    private static final Set<String> CATALOG_READABLE_RESOURCES = Set.of(
             "Deportes",
             "Torneos",
             "Fases de grupos",
@@ -34,10 +34,11 @@ final class SportsPermissionSeeds {
             // HU-GC-09: la pizarra es para el administrador deportivo y el hincha
             "Partidos",
             "Anotaciones",
-            "Posiciones",
-            // HU-GC-10: el hincha consulta el catálogo de métodos de pago al armar su billetera
-            "Métodos de pago"
+            "Posiciones"
     );
+
+    /** HU-GC-10: el hincha consulta el catálogo de métodos de pago al armar su billetera. */
+    private static final String FAN_PAYMENT_METHODS_RESOURCE = "Métodos de pago";
 
     /** Rutas de disponibilidad pública que el aficionado consulta sin listar todos los registros. */
     private static final Set<String> FAN_EXTRA_READABLE_PATHS = Set.of(
@@ -67,6 +68,13 @@ final class SportsPermissionSeeds {
                     patch("/me/bets" + ID + "/cancel", "Mis apuestas")
             )
     ).flatMap(List::stream).toList();
+
+    /** Rutas de autogestión del jugador autenticado (/me/...). */
+    static final List<PermissionSeed> PLAYER_SELF_SERVICE = List.of(
+            get("/me/player", "Mi perfil de jugador"),
+            post("/me/player", "Mi perfil de jugador"),
+            patch("/me/player", "Mi perfil de jugador")
+    );
 
     private static final List<List<PermissionSeed>> RESOURCES = List.of(
             // HU-GD-01 y catálogo de pelotas
@@ -154,7 +162,7 @@ final class SportsPermissionSeeds {
                     post("/bets", "Apuestas"),
                     patch("/bets" + ID + "/void", "Apuestas")
             )
-            // FAN_SELF_SERVICE va aparte: /me/... es solo del aficionado
+            // FAN_SELF_SERVICE y PLAYER_SELF_SERVICE van aparte: /me/... es de cada rol
     );
 
     /**
@@ -170,24 +178,37 @@ final class SportsPermissionSeeds {
 
     /**
      * Permisos de administración de ms-sports: los recibe el Administrador deportivo.
-     * No incluye /me/...: el admin deportivo no es aficionado y debe recibir 403 ahí.
+     * No incluye /me/...: el admin deportivo no es aficionado ni jugador y debe recibir 403 ahí.
      */
     static final List<PermissionSeed> ALL = RESOURCES.stream()
             .flatMap(List::stream)
             .toList();
 
     /** Catálogo completo de rutas de ms-sports (administración + autogestión /me/...). */
-    static final List<PermissionSeed> CATALOG = concat(ALL, FAN_SELF_SERVICE);
+    static final List<PermissionSeed> CATALOG =
+            concat(concat(ALL, FAN_SELF_SERVICE), PLAYER_SELF_SERVICE);
 
-    /** Consultas permitidas al aficionado: nunca escribe en rutas de administración. */
-    static final List<PermissionSeed> FAN_READ_ONLY = ALL.stream()
+    /** Consultas del catálogo deportivo comunes a aficionado y jugador: nunca escriben. */
+    static final List<PermissionSeed> CATALOG_READ_ONLY = ALL.stream()
             .filter(seed -> "GET".equals(seed.method()))
-            .filter(seed -> FAN_READABLE_RESOURCES.contains(seed.resource())
-                    || FAN_EXTRA_READABLE_PATHS.contains(seed.url()))
+            .filter(seed -> CATALOG_READABLE_RESOURCES.contains(seed.resource()))
             .toList();
+
+    /** Consultas propias del aficionado: catálogo + métodos de pago + rutas de disponibilidad. */
+    static final List<PermissionSeed> FAN_READ_ONLY = concat(
+            CATALOG_READ_ONLY,
+            ALL.stream()
+                    .filter(seed -> "GET".equals(seed.method()))
+                    .filter(seed -> FAN_PAYMENT_METHODS_RESOURCE.equals(seed.resource())
+                            || FAN_EXTRA_READABLE_PATHS.contains(seed.url()))
+                    .toList()
+    );
 
     /** Permisos completos del rol AFICIONADO: lectura deportiva + autogestión /me/... */
     static final List<PermissionSeed> FAN_PERMISSIONS = concat(FAN_READ_ONLY, FAN_SELF_SERVICE);
+
+    /** Permisos completos del rol JUGADOR: catálogo deportivo + su perfil de jugador. */
+    static final List<PermissionSeed> PLAYER_PERMISSIONS = concat(CATALOG_READ_ONLY, PLAYER_SELF_SERVICE);
 
     private SportsPermissionSeeds() {
     }
