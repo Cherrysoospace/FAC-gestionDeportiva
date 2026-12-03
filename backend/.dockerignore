@@ -1,0 +1,17 @@
+target/
+uploads/
+*.log
+.env
+.env.*
+!.env.example
+env/
+env
+src/main/resources/application.properties
+.idea/
+.vscode/
+.git
+.gitignore
+.github/
+HELP.md
+Dockerfile
+.dockerignore
