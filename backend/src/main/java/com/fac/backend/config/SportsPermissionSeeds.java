@@ -76,6 +76,20 @@ final class SportsPermissionSeeds {
             patch("/me/player", "Mi perfil de jugador")
     );
 
+    /**
+     * HU-GH-01: chat entre usuarios (/me/conversations). Hinchas y jugadores tienen el
+     * mismo trato, así que estas rutas van a los dos roles. El socket /chat de ms-sports
+     * exige el GET de conversaciones, por eso no necesita un permiso propio.
+     */
+    static final List<PermissionSeed> CHAT_SELF_SERVICE = List.of(
+            get("/me/conversations", "Chat"),
+            get("/me/conversations/recipient", "Chat"),
+            post("/me/conversations", "Chat"),
+            get("/me/conversations" + ID + "/messages", "Chat"),
+            post("/me/conversations" + ID + "/messages", "Chat"),
+            patch("/me/conversations" + ID + "/read", "Chat")
+    );
+
     private static final List<List<PermissionSeed>> RESOURCES = List.of(
             // HU-GD-01 y catálogo de pelotas
             crud("/sports", "Deportes"),
@@ -162,7 +176,7 @@ final class SportsPermissionSeeds {
                     post("/bets", "Apuestas"),
                     patch("/bets" + ID + "/void", "Apuestas")
             )
-            // FAN_SELF_SERVICE y PLAYER_SELF_SERVICE van aparte: /me/... es de cada rol
+            // FAN_SELF_SERVICE, PLAYER_SELF_SERVICE y CHAT_SELF_SERVICE van aparte: /me/... es de cada rol
     );
 
     /**
@@ -186,7 +200,7 @@ final class SportsPermissionSeeds {
 
     /** Catálogo completo de rutas de ms-sports (administración + autogestión /me/...). */
     static final List<PermissionSeed> CATALOG =
-            concat(concat(ALL, FAN_SELF_SERVICE), PLAYER_SELF_SERVICE);
+            concat(concat(concat(ALL, FAN_SELF_SERVICE), PLAYER_SELF_SERVICE), CHAT_SELF_SERVICE);
 
     /** Consultas del catálogo deportivo comunes a aficionado y jugador: nunca escriben. */
     static final List<PermissionSeed> CATALOG_READ_ONLY = ALL.stream()
@@ -204,11 +218,13 @@ final class SportsPermissionSeeds {
                     .toList()
     );
 
-    /** Permisos completos del rol AFICIONADO: lectura deportiva + autogestión /me/... */
-    static final List<PermissionSeed> FAN_PERMISSIONS = concat(FAN_READ_ONLY, FAN_SELF_SERVICE);
+    /** Permisos completos del rol AFICIONADO: lectura deportiva + autogestión /me/... + chat. */
+    static final List<PermissionSeed> FAN_PERMISSIONS =
+            concat(concat(FAN_READ_ONLY, FAN_SELF_SERVICE), CHAT_SELF_SERVICE);
 
-    /** Permisos completos del rol JUGADOR: catálogo deportivo + su perfil de jugador. */
-    static final List<PermissionSeed> PLAYER_PERMISSIONS = concat(CATALOG_READ_ONLY, PLAYER_SELF_SERVICE);
+    /** Permisos completos del rol JUGADOR: catálogo deportivo + su perfil de jugador + chat. */
+    static final List<PermissionSeed> PLAYER_PERMISSIONS =
+            concat(concat(CATALOG_READ_ONLY, PLAYER_SELF_SERVICE), CHAT_SELF_SERVICE);
 
     private SportsPermissionSeeds() {
     }

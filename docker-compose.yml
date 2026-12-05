@@ -1,0 +1,199 @@
+# Sistema completo FAC Gestión Deportiva con un solo comando:
+#   cp .env.docker.example .env    (y llena los valores)
+#   docker compose up --build
+# Ver la sección "Ejecución con Docker" del README.
+#
+# Los tres repos están en carpetas hermanas; si en tu equipo se llaman distinto, define
+# MS_SPORTS_DIR y VISTAS_DIR en el .env.
+#
+# Dos redes de URL:
+#   - entre contenedores se usan los nombres de servicio (http://ms-security:8181);
+#   - las NEXT_PUBLIC_* las usa el NAVEGADOR, así que apuntan a localhost (puertos publicados).
+# Los sockets de la pizarra y del chat van por el mismo puerto de ms-sports (3001).
+
+name: fac-gestion-deportiva
+
+services:
+  # ---------- Bases de datos (separadas, una por microservicio) ----------
+  mysql-security:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SECURITY_DB_ROOT_PASSWORD:?Define SECURITY_DB_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: ${SECURITY_DB_NAME:-gestiondeportiva}
+      MYSQL_USER: ${SECURITY_DB_USER:-admin_security}
+      MYSQL_PASSWORD: ${SECURITY_DB_PASSWORD:?Define SECURITY_DB_PASSWORD en .env}
+      TZ: UTC
+    volumes:
+      - mysql_security_data:/var/lib/mysql
+    ports:
+      - "${SECURITY_DB_HOST_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  mysql-sports:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SPORTS_DB_ROOT_PASSWORD:?Define SPORTS_DB_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: ${SPORTS_DB_NAME:-sports_db}
+      MYSQL_USER: ${SPORTS_DB_USER:-admin_sports}
+      MYSQL_PASSWORD: ${SPORTS_DB_PASSWORD:?Define SPORTS_DB_PASSWORD en .env}
+      TZ: UTC
+    volumes:
+      - mysql_sports_data:/var/lib/mysql
+    ports:
+      - "${SPORTS_DB_HOST_PORT:-3308}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # ---------- ms_security (Spring Boot, Anexo 1) ----------
+  ms-security:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      mysql-security:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8181
+      DB_URL: jdbc:mysql://mysql-security:3306/${SECURITY_DB_NAME:-gestiondeportiva}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: ${SECURITY_DB_USER:-admin_security}
+      DB_PASSWORD: ${SECURITY_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env (32 bytes o más)}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-facgestiondeportiva}
+      CORS_ALLOWED_ORIGINS: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      MAIL_MODE: ${SECURITY_MAIL_MODE:-console}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PASSWORD_RESET_URL: ${FRONTEND_ORIGIN:-http://localhost:3000}/auth/reset-password
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-1565105283947176079}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_REDIRECT_URIS: ${FRONTEND_ORIGIN:-http://localhost:3000}/auth/discord/callback
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Define SEED_ADMIN_PASSWORD en .env}
+      SEED_SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD:?Define SIMULATOR_PASSWORD en .env}
+    volumes:
+      - ms_security_photos:/app/uploads/profile-photos
+    ports:
+      - "8181:8181"
+    healthcheck:
+      # La imagen (alpine) no trae curl y no hay ruta pública de salud: basta con que el puerto escuche.
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8181"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+
+  # ---------- ms-sports (NestJS, Anexos 2 y 3, pizarra y chat) ----------
+  # Una sola ejecución: aplica las migraciones con la etapa `build` del Dockerfile (trae
+  # ts-node y src/migrations) sin cambiar la imagen final.
+  ms-sports-migrations:
+    build:
+      context: ${MS_SPORTS_DIR:-../FAC-ms_sports/ms-sports}
+      target: build
+    command: ["npm", "run", "migration:run"]
+    restart: "no"
+    depends_on:
+      mysql-sports:
+        condition: service_healthy
+    environment: &sports-db
+      DB_HOST: mysql-sports
+      DB_PORT: 3306
+      DB_USER: ${SPORTS_DB_USER:-admin_sports}
+      DB_PASS: ${SPORTS_DB_PASSWORD}
+      DB_NAME: ${SPORTS_DB_NAME:-sports_db}
+
+  ms-sports:
+    build:
+      context: ${MS_SPORTS_DIR:-../FAC-ms_sports/ms-sports}
+    restart: unless-stopped
+    depends_on:
+      mysql-sports:
+        condition: service_healthy
+      ms-sports-migrations:
+        condition: service_completed_successfully
+      ms-security:
+        condition: service_healthy
+    environment:
+      <<: *sports-db
+      PORT: 3001
+      MS_SECURITY: http://ms-security:8181
+      CORS_ORIGINS: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      MAIL_MODE: ${SPORTS_MAIL_MODE:-console}
+      SECURITY_SERVICE_URL: http://ms-security:8181
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      EPAYCO_PUBLIC_KEY: ${EPAYCO_PUBLIC_KEY:-}
+      EPAYCO_PRIVATE_KEY: ${EPAYCO_PRIVATE_KEY:-}
+      EPAYCO_P_CUST_ID: ${EPAYCO_P_CUST_ID:-}
+      EPAYCO_P_KEY: ${EPAYCO_P_KEY:-}
+      EPAYCO_TEST: ${EPAYCO_TEST:-true}
+      EPAYCO_CONFIRMATION_URL: ${EPAYCO_CONFIRMATION_URL:-http://localhost:3001/gestion-deportiva/tickets/epayco/confirmation}
+      EPAYCO_RESPONSE_URL: ${FRONTEND_ORIGIN:-http://localhost:3000}/boletos/respuesta
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/gestion-deportiva/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # ---------- Frontend (Next.js) ----------
+  frontend:
+    build:
+      context: ${VISTAS_DIR:-../FAC-gestionDeportiva-vistas}
+      # NEXT_PUBLIC_* se incrustan en el bundle al compilar y las usa el navegador: van con localhost.
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_SECURITY_URL:-http://localhost:8181}
+        NEXT_PUBLIC_SPORTS_API_URL: ${PUBLIC_SPORTS_API_URL:-http://localhost:3001/gestion-deportiva}
+        NEXT_PUBLIC_DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-1565105283947176079}
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-facgestiondeportiva}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+    restart: unless-stopped
+    depends_on:
+      ms-security:
+        condition: service_healthy
+      ms-sports:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+  # ---------- Simulador de posiciones (HU-GC-09): no arranca por defecto ----------
+  #   docker compose --profile simulador run --rm simulator <matchId>
+  #   SIMULATOR_MATCH_ID=<matchId> docker compose --profile simulador up simulator
+  simulator:
+    profiles: ["simulador"]
+    build:
+      context: ${MS_SPORTS_DIR:-../FAC-ms_sports/ms-sports}/scripts/simulator
+    command: ["${SIMULATOR_MATCH_ID:-1}"]
+    restart: "no"
+    depends_on:
+      ms-sports:
+        condition: service_healthy
+    environment:
+      MS_SECURITY: http://ms-security:8181
+      SPORTS_API_URL: http://ms-sports:3001/gestion-deportiva
+      SIMULATOR_EMAIL: ${SIMULATOR_EMAIL:-simulador@uc.edu.co}
+      SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD}
+
+volumes:
+  mysql_security_data:
+  mysql_sports_data:
+  ms_security_photos:

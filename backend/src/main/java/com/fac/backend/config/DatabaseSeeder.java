@@ -235,6 +235,7 @@ public class DatabaseSeeder {
             // BD sembradas antes de separar /me/...: el admin deportivo no es aficionado
             revokePermissions(sportsAdminRole, SportsPermissionSeeds.FAN_SELF_SERVICE);
             revokePermissions(sportsAdminRole, SportsPermissionSeeds.PLAYER_SELF_SERVICE);
+            revokePermissions(sportsAdminRole, SportsPermissionSeeds.CHAT_SELF_SERVICE);
             assignPermissionsInBatch(fanRole, SportsPermissionSeeds.FAN_PERMISSIONS, permissionsByKey);
             // BD locales que ya recibieron /me/player en el aficionado: ahora es solo del jugador
             revokePermissions(fanRole, SportsPermissionSeeds.PLAYER_SELF_SERVICE);

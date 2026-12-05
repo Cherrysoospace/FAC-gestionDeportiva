@@ -72,6 +72,25 @@ class SportsPermissionSeedsTest {
         assertTrue(containsKey(SportsPermissionSeeds.CATALOG, "PATCH /gestion-deportiva/me/player"));
     }
 
+    // HU-GH-01: hinchas y jugadores usan el chat con los mismos permisos; el admin deportivo no
+    @Test
+    void chatRoutesGoToFanAndPlayerButNotToSportsAdmin() {
+        assertEquals(6, SportsPermissionSeeds.CHAT_SELF_SERVICE.size());
+        assertTrue(SportsPermissionSeeds.CATALOG.containsAll(SportsPermissionSeeds.CHAT_SELF_SERVICE));
+        assertTrue(SportsPermissionSeeds.FAN_PERMISSIONS.containsAll(SportsPermissionSeeds.CHAT_SELF_SERVICE));
+        assertTrue(SportsPermissionSeeds.PLAYER_PERMISSIONS.containsAll(SportsPermissionSeeds.CHAT_SELF_SERVICE));
+        assertTrue(SportsPermissionSeeds.CHAT_SELF_SERVICE.stream()
+                .allMatch(seed -> "Chat".equals(seed.resource())));
+        assertTrue(SportsPermissionSeeds.ALL.stream()
+                .noneMatch(seed -> seed.url().startsWith("/gestion-deportiva/me/conversations")));
+        assertTrue(containsKey(SportsPermissionSeeds.CHAT_SELF_SERVICE,
+                "GET " + PermissionMatcher.normalizeUrl("/gestion-deportiva/me/conversations/recipient")));
+        assertTrue(containsKey(SportsPermissionSeeds.CHAT_SELF_SERVICE,
+                "POST " + PermissionMatcher.normalizeUrl("/gestion-deportiva/me/conversations/12/messages")));
+        assertTrue(containsKey(SportsPermissionSeeds.CHAT_SELF_SERVICE,
+                "PATCH " + PermissionMatcher.normalizeUrl("/gestion-deportiva/me/conversations/12/read")));
+    }
+
     @Test
     void playerPermissionsAreCatalogReadsPlusOwnPlayerProfile() {
         List<PermissionSeed> player = SportsPermissionSeeds.PLAYER_PERMISSIONS;
@@ -79,7 +98,8 @@ class SportsPermissionSeedsTest {
         assertTrue(player.containsAll(SportsPermissionSeeds.CATALOG_READ_ONLY));
         assertTrue(player.containsAll(SportsPermissionSeeds.PLAYER_SELF_SERVICE));
         assertEquals(SportsPermissionSeeds.CATALOG_READ_ONLY.size()
-                + SportsPermissionSeeds.PLAYER_SELF_SERVICE.size(), player.size());
+                + SportsPermissionSeeds.PLAYER_SELF_SERVICE.size()
+                + SportsPermissionSeeds.CHAT_SELF_SERVICE.size(), player.size());
         assertTrue(containsKey(player, "GET /gestion-deportiva/me/player"));
         assertTrue(containsKey(player, "POST /gestion-deportiva/me/player"));
         assertTrue(containsKey(player, "PATCH /gestion-deportiva/me/player"));
@@ -131,6 +151,7 @@ class SportsPermissionSeedsTest {
         assertFalse(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "GET /gestion-deportiva/fans"));
         assertFalse(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "GET /gestion-deportiva/tickets"));
         assertFalse(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "GET /gestion-deportiva/bets"));
+        assertTrue(containsKey(SportsPermissionSeeds.FAN_PERMISSIONS, "POST /gestion-deportiva/me/conversations"));
         assertTrue(SportsPermissionSeeds.FAN_PERMISSIONS.stream()
                 .filter(seed -> !"GET".equals(seed.method()))
                 .allMatch(seed -> seed.url().startsWith("/gestion-deportiva/me/")));
