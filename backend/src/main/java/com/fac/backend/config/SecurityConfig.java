@@ -68,7 +68,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/internal/security/permissions-validation",
-                                "/api/internal/notifications/email"
+                                "/api/internal/notifications/email",
+                                "/api/internal/profiles/photos"
                         )
                         .authenticated()
                         .anyRequest()
